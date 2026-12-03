@@ -22,8 +22,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#E9EEEC;overflow:hidden;font-family:var(--body);color:var(--ink)}
-#viewport{position:fixed;inset:0;display:grid;place-items:center}
-#stage{width:1600px;height:900px;position:relative;background:var(--bg);border-radius:22px;overflow:hidden;
+#viewport{position:fixed;inset:0;overflow:hidden}
+#stage{width:1600px;height:900px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg);border-radius:22px;overflow:hidden;
   box-shadow:0 30px 80px rgba(40,20,60,.18);transform-origin:center center}
 /* fundo decorativo */
 .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.28;z-index:0;pointer-events:none}
@@ -159,7 +159,7 @@ aside.notes{display:none}
 /* modo responsivo: telas estreitas, retrato e celulares */
 body.fluid{overflow:hidden}
 body.fluid #viewport{display:block}
-body.fluid #stage{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none;transform:none!important}
+body.fluid #stage{left:0;top:0;width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none;transform:none!important}
 body.fluid .slide{padding:78px 18px 92px;overflow-y:auto;overscroll-behavior:contain;transform:none}
 body.fluid .slide.past{transform:none}
 body.fluid #topbar{height:62px;padding:0 12px;gap:10px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -567,12 +567,12 @@ body.fluid #menu ol{grid-template-columns:1fr}
         <style>.mail{gap:16px;font-size:21px;color:var(--ink);text-decoration:none;margin-bottom:14px}.mail:hover{color:var(--c)}</style>
       </div>
       <div class="card" style="text-align:center;padding:30px;background:#fff;box-shadow:0 20px 50px rgba(40,20,60,.14)">
-        <div class="row" style="justify-content:center;gap:10px;font:800 21px var(--head);color:var(--purple);margin-bottom:16px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="12" r="3.2"></circle><path d="M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5"></path></svg> Aponte a câmera e abra o mapa</div>
-        <a href="https://m4halic3.github.io/accessmap-ifsp/mapa.html" target="_blank" rel="noopener"><img src="assets/qr_access.png" alt="QR code para o AccessMap" style="width:330px;border-radius:10px"></a>
-        <div style="font:700 18px var(--body);color:var(--green);margin-top:12px">m4halic3.github.io/accessmap-ifsp</div>
+        <div class="row" style="justify-content:center;gap:10px;font:800 21px var(--head);color:var(--purple);margin-bottom:16px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="12" r="3.2"></circle><path d="M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5"></path></svg> Aponte a câmera e acompanhe os slides</div>
+        <a href="https://m4halic3.github.io/apresentacao-accessmap/" target="_blank" rel="noopener"><img src="assets/qr_slides.png" alt="QR code para esta apresentação" style="width:330px;border-radius:10px"></a>
+        <div style="font:700 18px var(--body);color:var(--green);margin-top:12px">m4halic3.github.io/apresentacao-accessmap</div>
       </div>
     </div>
-    <aside class="notes">Muito obrigada pela atenção. Quem quiser conhecer o AccessMap pode apontar a câmera do celular para o QR code e abrir o mapa agora mesmo. Ficamos à disposição para perguntas, comentários e sugestões.</aside>
+    <aside class="notes">Muito obrigada pela atenção. Quem quiser rever a apresentação pode apontar a câmera do celular para o QR code e abrir os slides, inclusive a demonstração do mapa. Ficamos à disposição para perguntas, comentários e sugestões.</aside>
   </section>
 
   <div id="controls">
@@ -610,7 +610,7 @@ body.fluid #menu ol{grid-template-columns:1fr}
   function fit() {
     const fluid = innerWidth < 900 || innerHeight < 600 || innerWidth / innerHeight < 1.15;
     document.body.classList.toggle('fluid', fluid);
-    stage.style.transform = fluid ? 'none' : `scale(${Math.min(innerWidth / 1600, innerHeight / 900) * 0.98})`;
+    stage.style.transform = fluid ? 'none' : `translate(-50%,-50%) scale(${Math.min(innerWidth / 1600, innerHeight / 900) * 0.98})`;
     if (typeof demo !== 'undefined') demo.refresh();
   }
   addEventListener('resize', fit);
