@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AccessMap · mapa interativo para orientação e acessibilidade</title>
+<style>
+@font-face{font-family:'Montserrat';font-weight:600;font-style:normal;font-display:swap;src:url(assets/fonts/montserrat-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Montserrat';font-weight:700;font-style:normal;font-display:swap;src:url(assets/fonts/montserrat-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Montserrat';font-weight:800;font-style:normal;font-display:swap;src:url(assets/fonts/montserrat-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Montserrat';font-weight:900;font-style:normal;font-display:swap;src:url(assets/fonts/montserrat-latin-900-normal.woff2) format('woff2')}
+@font-face{font-family:'Open Sans';font-weight:400;font-style:normal;font-display:swap;src:url(assets/fonts/open-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Open Sans';font-weight:400;font-style:italic;font-display:swap;src:url(assets/fonts/open-sans-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Open Sans';font-weight:600;font-style:normal;font-display:swap;src:url(assets/fonts/open-sans-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Open Sans';font-weight:600;font-style:italic;font-display:swap;src:url(assets/fonts/open-sans-latin-600-italic.woff2) format('woff2')}
+@font-face{font-family:'Open Sans';font-weight:700;font-style:normal;font-display:swap;src:url(assets/fonts/open-sans-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Open Sans';font-weight:700;font-style:italic;font-display:swap;src:url(assets/fonts/open-sans-latin-700-italic.woff2) format('woff2')}
+:root{
+  --purple:#4A1162; --green:#00805F; --magenta:#B0088F; --orange:#E8590C; --blue:#1D6FE0; --yellow:#F4B400;
+  --ink:#1B1530; --muted:#5B5670; --line:#E4DEEC; --bg:#FFFFFF; --card:#F6F2FA; --soft-green:#E6F4EF;
+  --head:'Montserrat', 'Segoe UI', Arial, sans-serif; --body:'Open Sans', 'Segoe UI', Arial, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#E9EEEC;overflow:hidden;font-family:var(--body);color:var(--ink)}
+#viewport{position:fixed;inset:0;display:grid;place-items:center}
+#stage{width:1600px;height:900px;position:relative;background:var(--bg);border-radius:22px;overflow:hidden;
+  box-shadow:0 30px 80px rgba(40,20,60,.18);transform-origin:center center}
+/* fundo decorativo */
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.28;z-index:0;pointer-events:none}
+.dots{position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:radial-gradient(rgba(74,17,98,.10) 1.4px,transparent 1.4px);background-size:28px 28px;
+  -webkit-mask-image:linear-gradient(120deg,transparent 35%,#000 100%);mask-image:linear-gradient(120deg,transparent 35%,#000 100%)}
+/* barra superior */
+#topbar{position:absolute;top:0;left:0;right:0;height:86px;display:flex;align-items:center;gap:26px;padding:0 56px;z-index:20;transition:opacity .3s}
+#topbar.hidden{opacity:0;pointer-events:none}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px var(--head);color:var(--purple);cursor:pointer;user-select:none}
+.brand .pin{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:22px;
+  background:linear-gradient(135deg,var(--purple),var(--magenta))}
+#navpills{display:flex;gap:10px;margin-left:auto;margin-right:300px}
+#navpills button{font:600 15px var(--body);border:0;border-radius:999px;padding:9px 18px;background:#F1EDF5;color:var(--muted);cursor:pointer;transition:all .25s}
+#navpills button:hover{transform:translateY(-2px);background:#E7DFF0}
+#navpills button.on{color:#fff;background:var(--c)}
+/* slides */
+.slide{position:absolute;inset:0;padding:110px 64px 92px;opacity:0;visibility:hidden;transform:translateX(40px);
+  transition:opacity .55s ease,transform .55s ease,visibility .55s;z-index:5}
+.slide.active{opacity:1;visibility:visible;transform:none}
+.slide.past{transform:translateX(-40px)}
+.slide > *:not(.blob):not(.dots):not(aside):not(.bridge){position:relative;z-index:2}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font:800 15px var(--head);letter-spacing:.14em;text-transform:uppercase;color:var(--c)}
+.eyebrow::before{content:"";width:26px;height:6px;border-radius:6px;background:var(--c)}
+h2{font:800 58px/1.08 var(--head);margin:10px 0 6px;color:var(--ink);letter-spacing:-.01em}
+.sub{font-size:24px;color:var(--muted)}
+.bridge{position:absolute;z-index:2;left:64px;right:320px;bottom:34px;display:flex;align-items:center;gap:12px;font:italic 600 21px var(--body);color:var(--green)}
+.bridge svg{font-size:26px;flex:none}
+aside.notes{display:none}
+/* componentes */
+.ic{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:48px;flex:none;background:var(--c);
+  box-shadow:0 10px 24px color-mix(in srgb,var(--c) 35%,transparent)}
+.ic.sm{width:62px;height:62px;font-size:32px}
+.ic.lg{width:124px;height:124px;font-size:64px}
+.card{background:var(--card);border-radius:24px;padding:28px;transition:transform .3s,box-shadow .3s}
+.card.lift:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(40,20,60,.12)}
+.chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 18px;font:700 17px var(--body);background:#fff;color:var(--c);border:2px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.chip.fill{background:var(--c);color:#fff;border:0}
+.row{display:flex;align-items:center;gap:22px}
+.t-head{font:800 31px/1.2 var(--head)}
+.t-body{font-size:22px;color:var(--muted);line-height:1.4}
+.frag{opacity:0;transform:translateY(18px);transition:opacity .5s,transform .5s}
+.frag.shown{opacity:1;transform:none}
+.zoomable{cursor:zoom-in;border-radius:16px;box-shadow:0 14px 34px rgba(40,20,60,.16);border:6px solid #fff;transition:transform .3s}
+.zoomable:hover{transform:scale(1.015)}
+.btn{display:inline-flex;align-items:center;gap:10px;font:700 18px var(--body);border:0;border-radius:999px;padding:14px 24px;color:#fff;background:var(--c,var(--purple));cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(40,20,60,.2)}
+.btn.ghost{background:#fff;color:var(--c);border:2px solid var(--c)}
+/* capa */
+.cover-title{font:900 128px/1 var(--head);letter-spacing:-.03em;background:linear-gradient(90deg,var(--purple),var(--magenta) 55%,var(--orange));-webkit-background-clip:text;background-clip:text;color:transparent}
+.float{animation:bob 4s ease-in-out infinite}
+.float.d2{animation-delay:-1.3s}.float.d3{animation-delay:-2.6s}
+@keyframes bob{50%{transform:translateY(-12px)}}
+/* contadores */
+.big{font:900 150px/1 var(--head);color:var(--c);letter-spacing:-.03em}
+/* controles */
+#controls{position:absolute;right:28px;bottom:24px;display:flex;align-items:center;gap:8px;z-index:30}
+#controls button{width:42px;height:42px;border-radius:50%;border:0;background:#F1EDF5;color:var(--purple);font-size:22px;display:grid;place-items:center;cursor:pointer;transition:background .2s}
+#controls button:hover{background:#E2D8EC}
+#counter{font:700 15px var(--body);color:var(--muted);min-width:64px;text-align:center}
+#progress{position:absolute;left:0;bottom:0;height:7px;z-index:30;background:linear-gradient(90deg,var(--purple),var(--magenta),var(--orange),var(--yellow),var(--green));transition:width .5s}
+/* painéis */
+.overlay{position:fixed;inset:0;background:rgba(20,10,30,.72);display:none;place-items:center;z-index:100}
+.overlay.open{display:grid}
+.overlay img{max-width:92vw;max-height:88vh;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.4);background:#fff}
+.overlay .close{position:absolute;top:22px;right:26px;width:52px;height:52px;border-radius:50%;border:0;background:#fff;color:var(--ink);font-size:28px;display:grid;place-items:center;cursor:pointer}
+#mapframe{width:90vw;height:84vh;border:0;border-radius:16px;background:#fff}
+#notesPanel{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(1100px,94vw);background:#1B1530;color:#fff;border-radius:18px;
+  padding:20px 26px;font-size:18px;line-height:1.55;z-index:90;display:none;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#notesPanel.open{display:block}
+#notesPanel b{color:var(--yellow);font:800 13px var(--head);letter-spacing:.12em;display:block;margin-bottom:6px}
+#menu .box{background:#fff;border-radius:22px;padding:30px 34px;width:min(760px,92vw);max-height:84vh;overflow:auto}
+#menu h3{font:800 26px var(--head);margin-bottom:16px;color:var(--purple)}
+#menu ol{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu li button{width:100%;text-align:left;border:0;background:#F6F2FA;border-radius:12px;padding:12px 16px;font:600 16px var(--body);color:var(--ink);cursor:pointer}
+#menu li button:hover{background:#EADFF3}
+#menu li span{color:var(--magenta);font-weight:800;margin-right:8px}
+.kbd{font:600 14px var(--body);color:var(--muted);margin-top:16px}
+/* alto contraste */
+#stage.hc{--ink:#FFFFFF;--muted:#F2F2F2;--bg:#000;--card:#111;--line:#FFF;--green:#5CF2B5;--purple:#E6B3FF;--magenta:#FF7BE5;--orange:#FFB37A;--blue:#8DC2FF;--yellow:#FFE45C}
+#stage.hc .blob,#stage.hc .dots{display:none}
+#stage.hc .card{border:2px solid #fff !important}
+#stage.hc [style*="#F3ECF8"],#stage.hc [style*="#EAF2FD"],#stage.hc [style*="--soft-green"]{background:#111 !important}
+#stage.hc{--soft-green:#111}
+#stage.hc .ic{color:#000}
+#stage.hc #navpills button,#stage.hc #controls button{background:#222;color:#fff}
+#stage.hc #navpills button.on{color:#000;background:var(--c)}
+#stage.hc .zoomable{border-color:#fff}
+#stage.hc .cover-title{color:#FFE45C;background:none}
+#stage.hc .chip{background:#000}
+#stage.hc .on-dark{color:#000 !important}
+/* demonstração da busca */
+.demo-head{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.demo-actions{margin-left:auto;display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.demo{display:grid;grid-template-columns:360px 1fr;gap:26px;margin-top:18px;height:560px}
+.demo-side{background:#fff;border-radius:20px;box-shadow:0 14px 34px rgba(40,20,60,.12);display:flex;flex-direction:column;overflow:hidden}
+.demo-bar{background:var(--purple);color:#fff;font:800 17px var(--head);padding:16px 20px;display:flex;align-items:center;gap:10px}
+.demo-search{margin:16px 16px 10px;border:2px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:18px;color:var(--ink);min-height:52px}
+.demo-search svg{color:var(--muted);flex:none;font-size:22px}
+.demo-search .ph{color:#9A94AA}
+.caret{width:2px;height:22px;background:var(--purple);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.demo-filter{margin:0 16px 10px;display:inline-flex;align-items:center;gap:8px;align-self:flex-start;border:2px solid var(--green);color:var(--green);background:#fff;border-radius:999px;padding:8px 14px;font:700 15px var(--body);cursor:pointer}
+.demo-filter.on{background:var(--green);color:#fff}
+.demo-list{overflow:auto;padding:4px 12px 14px;display:flex;flex-direction:column;gap:8px}
+.demo-item{display:flex;align-items:center;gap:12px;text-align:left;border:0;background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;font-family:var(--body);color:var(--ink);transition:background .2s,transform .2s}
+.demo-item:hover{transform:translateX(3px)}
+.demo-item.on{background:color-mix(in srgb,var(--c) 16%,#fff);outline:2px solid var(--c)}
+.demo-item i{width:34px;height:34px;border-radius:50%;background:var(--c);flex:none;display:grid;place-items:center;color:#fff;font:800 14px var(--head);font-style:normal}
+.demo-item b{display:block;font:700 16px var(--body)}
+.demo-item small{color:var(--muted);font-size:13px}
+.demo-map{position:relative;overflow:hidden;border-radius:20px;box-shadow:0 14px 34px rgba(40,20,60,.16);background:#2f6b2f;align-self:center;aspect-ratio:947/639;max-height:100%;justify-self:center;width:100%}
+.demo-inner{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;transition:transform 1.2s cubic-bezier(.65,.05,.25,1);--s:1}
+.demo-inner img{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.dpin{position:absolute;transform:translate(-50%,-100%) scale(calc(1 / var(--s)));transform-origin:50% 100%;color:var(--c);font-size:46px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));opacity:0;transition:opacity .4s,transform 1.2s cubic-bezier(.65,.05,.25,1);pointer-events:none}
+.dpin.on{opacity:1}
+.dring{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:4px solid #fff;background:rgba(0,128,95,.85);transform:scale(calc(1 / var(--s)));opacity:0;transition:opacity .4s,transform 1.2s;pointer-events:none}
+.dring.on{opacity:1;animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(0,128,95,.7)}100%{box-shadow:0 0 0 22px rgba(0,128,95,0)}}
+.demo-pop{position:absolute;left:18px;top:18px;max-width:70%;background:#fff;border-radius:14px;padding:12px 16px;box-shadow:0 12px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(-8px);transition:opacity .4s .6s,transform .4s .6s;pointer-events:none}
+.demo-pop.on{opacity:1;transform:none}
+.demo-pop b{display:block;font:800 19px var(--head);color:var(--purple)}
+.demo-pop span{font-size:15px;color:var(--muted)}
+.demo-map{touch-action:none;cursor:grab}
+.demo-map.drag{cursor:grabbing}
+.demo-map.drag .demo-inner{transition:none}
+.demo-zoom{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:8px}
+.demo-zoom button{width:46px;height:46px;border-radius:12px;border:0;background:#fff;color:var(--purple);font-size:24px;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.demo-tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(27,21,48,.78);color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
+#stage.hc .demo-side,#stage.hc .demo-pop,#stage.hc .demo-zoom button,#stage.hc .demo-filter{background:#111;color:#fff;border:2px solid #fff}
+#stage.hc .demo-item{background:#000;border:1px solid #fff}
+
+/* modo responsivo: telas estreitas, retrato e celulares */
+body.fluid{overflow:hidden}
+body.fluid #viewport{display:block}
+body.fluid #stage{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none;transform:none!important}
+body.fluid .slide{padding:78px 18px 92px;overflow-y:auto;overscroll-behavior:contain;transform:none}
+body.fluid .slide.past{transform:none}
+body.fluid #topbar{height:62px;padding:0 12px;gap:10px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+body.fluid #stage.hc #topbar{background:#000}
+body.fluid #topbar.hidden{opacity:1;pointer-events:auto}
+body.fluid .brand{font-size:0;gap:0}
+body.fluid #navpills{margin:0;flex:1;overflow-x:auto;scrollbar-width:none;padding:4px 2px}
+body.fluid #navpills::-webkit-scrollbar{display:none}
+body.fluid #navpills button{font-size:13px;padding:7px 12px;white-space:nowrap;flex:none}
+body.fluid h2{font-size:clamp(28px,7.5vw,42px)!important;margin-top:8px}
+body.fluid .slide [style*="display:flex"]{flex-wrap:wrap}
+body.fluid .slide .frag > .card.row{margin-left:0!important;width:100%}
+body.fluid .slide .card[style*="linear-gradient(120deg"]{flex-direction:column;align-items:flex-start;gap:14px!important}
+body.fluid .steps{gap:14px}
+body.fluid .sub{font-size:17px}
+body.fluid .eyebrow{font-size:12px}
+body.fluid .t-head,body.fluid .node b,body.fluid .step b,body.fluid .a11y b{font-size:20px!important}
+body.fluid .t-body,body.fluid .node span,body.fluid .step span{font-size:16px!important}
+body.fluid .resp-l{font-size:20px!important}
+body.fluid .chip{font-size:14px!important;padding:7px 14px}
+body.fluid .ic{width:56px;height:56px;font-size:28px}
+body.fluid .ic.lg,body.fluid .flow .ic.lg{width:72px;height:72px;font-size:38px}
+body.fluid .ic.sm{width:44px;height:44px;font-size:22px}
+body.fluid .card{padding:20px!important}
+body.fluid .slide [style*="grid-template-columns"],body.fluid .steps,body.fluid .flow,body.fluid .demo{grid-template-columns:minmax(0,1fr)!important}
+body.fluid .slide :not(.blob):not(.ic)[style*="height:"]{height:auto!important;min-height:0!important}
+body.fluid .slide [style*="margin-top"]{margin-top:18px!important}
+body.fluid .slide img[style*="object-fit"]{height:auto!important}
+body.fluid .step,body.fluid .a11y{height:auto;padding:20px!important}
+body.fluid .step::after,body.fluid .flow::before{display:none}
+body.fluid .flow{gap:22px}
+body.fluid .node{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;row-gap:2px;align-items:center;text-align:left}
+body.fluid .node .ic{margin:0;grid-row:span 2}
+body.fluid .node b{align-self:end}
+body.fluid .node span{align-self:start}
+body.fluid .demo-map{order:-1}
+body.fluid .row{gap:14px}
+body.fluid .row[style*="border-radius:999px"],body.fluid .card[style*="border-radius:999px"]{border-radius:20px!important}
+body.fluid .cover-title{font-size:clamp(48px,15vw,84px)!important}
+body.fluid .big{font-size:84px}
+body.fluid .big[style*="font-size:84px"]{font-size:56px!important}
+body.fluid .float,body.fluid .hint-desk{display:none}
+body.fluid .cover-art img{position:static!important;width:100%!important;transform:none!important}
+body.fluid .bridge{position:static;margin-top:26px;font-size:16px}
+body.fluid .bridge svg{font-size:20px}
+body.fluid .demo{height:auto}
+body.fluid .demo-actions{margin-left:0}
+body.fluid .demo-side{max-height:none}
+body.fluid .demo-list{max-height:220px}
+body.fluid .demo-pop{max-width:86%;left:10px;top:10px;padding:8px 12px}
+body.fluid .demo-pop b{font-size:16px}
+body.fluid .dpin{font-size:34px}
+body.fluid .demo-zoom{right:8px;top:8px;gap:6px}
+body.fluid .demo-zoom button{width:40px;height:40px;font-size:20px}
+body.fluid .demo-tip{font-size:11px;bottom:8px;white-space:normal;text-align:center;width:max-content;max-width:90%}
+body.fluid .btn{font-size:15px;padding:10px 16px}
+body.fluid .mail{font-size:16px!important;word-break:break-all}
+body.fluid #controls{right:8px;bottom:10px;gap:4px;background:rgba(255,255,255,.92);border-radius:999px;padding:4px}
+body.fluid #stage.hc #controls{background:#000}
+body.fluid #controls button{width:38px;height:38px;font-size:20px}
+body.fluid #counter{min-width:46px;font-size:13px}
+body.fluid .frag{opacity:1;transform:none}
+body.fluid #notesPanel{font-size:15px;bottom:64px}
+body.fluid #menu ol{grid-template-columns:1fr}
+@media (max-width:420px){body.fluid #bFull,body.fluid #bNotes{display:none}}
+@media (min-width:640px){body.fluid .steps,body.fluid .slide [style*="repeat(4"],body.fluid .slide [style*="repeat(3"],body.fluid .slide [style*="grid-template-columns:1fr 1fr"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage">
+
+  <div id="topbar">
+    <div class="brand" data-go="#capa" title="Voltar ao início"><span class="pin"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7m0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5"></path></svg></span>AccessMap</div>
+    <nav id="navpills" aria-label="Seções">
+      <button data-go="#intro" data-sec="Introdução" style="--c:var(--purple)">Introdução</button>
+      <button data-go="#objetivos" data-sec="Objetivos" style="--c:var(--green)">Objetivos</button>
+      <button data-go="#metodologia" data-sec="Metodologia" style="--c:var(--magenta)">Metodologia</button>
+      <button data-go="#demo" data-sec="Resultados" style="--c:var(--orange)">Resultados</button>
+      <button data-go="#consideracoes" data-sec="Considerações" style="--c:var(--blue)">Considerações</button>
+    </nav>
+  </div>
+
+  <!-- 0 CAPA -->
+  <section class="slide" id="capa" data-title="Capa" style="--c:var(--purple);padding-top:70px">
+    <div class="blob" style="width:520px;height:520px;background:var(--magenta);right:-120px;top:-140px"></div>
+    <div class="blob" style="width:460px;height:460px;background:var(--green);left:-160px;bottom:-160px"></div>
+    <div class="blob" style="width:300px;height:300px;background:var(--yellow);right:420px;bottom:-120px"></div>
+    <div class="dots"></div>
+    <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;height:100%">
+      <div>
+        <span class="chip" style="--c:var(--green)"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M1 11h4v11H1zM16 3.25C16.65 2.49 17.66 2 18.7 2 20.55 2 22 3.45 22 5.3c0 2.27-2.91 4.9-6 7.7-3.09-2.81-6-5.44-6-7.7C10 3.45 11.45 2 13.3 2c1.04 0 2.05.49 2.7 1.25M20 17h-7l-2.09-.73.33-.94L13 16h2.82c.65 0 1.18-.53 1.18-1.18 0-.49-.31-.93-.77-1.11L8.97 11H7v9.02L14 22l8.01-3c-.01-1.1-.9-2-2.01-2"></path></svg> Projeto de extensão · TSI · IFSP Itapetininga</span>
+        <div class="cover-title" style="margin:26px 0 14px">AccessMap</div>
+        <p class="resp-l" style="font:700 30px/1.3 var(--head);color:var(--ink);max-width:720px">Mapa interativo para orientação e acessibilidade no IFSP Campus Itapetininga</p>
+        <div style="margin-top:44px;font-size:21px;line-height:1.7">
+          <b>Mariana Alice Pires Leite</b> <span style="color:var(--muted)">&nbsp;·&nbsp;</span> <b>Yasmim Vitória</b><br>
+          <span style="color:var(--muted)">Orientação Prof.ª Ma. Eline Falian Welter</span>
+        </div>
+        <div class="kbd hint-desk" style="margin-top:34px">Use as setas ← → ou clique para avançar</div>
+      </div>
+      <div class="cover-art" style="position:relative;height:640px">
+        <img src="assets/marcadores.png" alt="Mapa do campus com os locais identificados" class="zoomable"
+             style="position:absolute;width:690px;right:0;top:70px;transform:rotate(2.5deg)">
+        <div class="ic lg float" style="--c:var(--green);position:absolute;left:10px;top:20px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="4" r="2"></circle><path d="M19 13v-2c-1.54.02-3.09-.75-4.07-1.83l-1.29-1.43c-.17-.19-.38-.34-.61-.45-.01 0-.01-.01-.02-.01H13c-.35-.2-.75-.3-1.19-.26C10.76 7.11 10 8.04 10 9.09V15c0 1.1.9 2 2 2h5v5h2v-5.5c0-1.1-.9-2-2-2h-3v-3.45c1.29 1.07 3.25 1.94 5 1.95m-6.17 5c-.41 1.16-1.52 2-2.83 2-1.66 0-3-1.34-3-3 0-1.31.84-2.41 2-2.83V12.1a5 5 0 1 0 5.9 5.9z"></path></svg></div>
+        <div class="ic float d2" style="--c:var(--magenta);position:absolute;right:30px;top:0"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7m0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5"></path></svg></div>
+        <div class="ic float d3" style="--c:var(--orange);position:absolute;left:60px;bottom:30px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12.49 13-.93-1.86c-.37-.74-.07-1.64.67-2.01l.26-.13 5.73 5.46c.5.47.78 1.13.78 1.81v5.23a2.5 2.5 0 0 1-2.5 2.5h-11c-.55 0-1-.45-1-1s.45-1 1-1H10v-1H4c-.55 0-1-.45-1-1s.45-1 1-1h6v-1H3c-.55 0-1-.45-1-1s.45-1 1-1h7v-1H4.5c-.55 0-1-.45-1-1s.45-1 1-1zm-.71-5.88c-.84.4-1.17.62-1.63 1.19l-2.7-2.85A.996.996 0 1 1 8.9 4.09zM9.64 9.21a3.46 3.46 0 0 0-.2 1.79h-.86L6.31 8.61a.987.987 0 0 1 .04-1.41.996.996 0 0 1 1.41.04zm10.69 4.7.88-.83c.5-.47.79-1.13.79-1.82V3.35l-.27-.1c-.78-.28-1.64.12-1.92.9l-.71 1.96-5.5-5.8a.996.996 0 1 0-1.45 1.37l3.79 3.99-.73.69-4.82-5.08a.996.996 0 1 0-1.45 1.37l3.78 3.98L15.38 9l3.61 3.43.61.58c.29.27.53.57.73.9"></path></svg></div>
+        <div class="ic sm float" style="--c:var(--blue);position:absolute;right:90px;bottom:10px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M8.5 6a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5m2.5 8h-1v4H7v-4H6v-2.5c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2zm4.5 3L13 13h5zM13 11l2.5-4 2.5 4z"></path></svg></div>
+      </div>
+    </div>
+    <aside class="notes">Boa tarde a todos. Eu sou a Mariana e vou apresentar o AccessMap, um mapa interativo para orientação e acessibilidade que desenvolvemos no curso de Tecnologia em Sistemas para Internet do IFSP Itapetininga, dentro do projeto de extensão de desenvolvimento de sistemas web para instituições sem fins lucrativos da região.</aside>
+  </section>
+
+  <!-- 1 GANCHO -->
+  <section class="slide" data-title="Orientar-se em um lugar novo" style="--c:var(--magenta)">
+    <div class="blob" style="width:420px;height:420px;background:var(--blue);right:-140px;top:-120px"></div>
+    <div class="blob" style="width:360px;height:360px;background:var(--magenta);left:-140px;bottom:-140px"></div>
+    <h2 style="font-size:58px;max-width:1150px">Todo mundo já precisou se orientar em um lugar desconhecido</h2>
+    <p class="sub" style="margin-top:14px;font-weight:700;color:var(--ink)">Isso acontece…</p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:36px">
+      <div class="card lift frag" style="--c:var(--purple);text-align:center;padding:40px 30px">
+        <div class="ic lg" style="margin:0 auto 22px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M5 13.18v4L12 21l7-3.82v-4L12 17zM12 3 1 9l11 6 9-4.91V17h2V9z"></path></svg></div><div class="t-head">no primeiro dia em uma escola ou faculdade</div></div>
+      <div class="card lift frag" style="--c:var(--green);text-align:center;padding:40px 30px">
+        <div class="ic lg" style="margin:0 auto 22px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M17 12h-5v5h5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1zm3 18H5V8h14z"></path></svg></div><div class="t-head">em uma feira ou evento aberto ao público</div></div>
+      <div class="card lift frag" style="--c:var(--orange);text-align:center;padding:40px 30px">
+        <div class="ic lg" style="margin:0 auto 22px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4z"></path></svg></div><div class="t-head">em um hospital ou posto de saúde</div></div>
+    </div>
+    <div class="bridge frag"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> Para quem usa cadeira de rodas e não sabe onde fica a rampa, o desafio é ainda maior.</div>
+    <aside class="notes">Todo mundo já precisou se orientar em um lugar desconhecido, seja no primeiro dia em uma escola ou faculdade, em uma feira ou evento aberto ao público procurando uma sala, ou em um hospital ou posto de saúde tentando achar o setor certo. Para quem usa cadeira de rodas, esse mesmo caminho é ainda mais difícil quando não se sabe onde fica a rampa ou se aquele prédio tem elevador. Foi pensando nisso que nasceu o AccessMap.</aside>
+  </section>
+
+  <!-- 3 INTRODUÇÃO -->
+  <section class="slide" id="intro" data-title="Quem chega precisa se orientar" data-sec="Introdução" style="--c:var(--purple)">
+    <div class="blob" style="width:380px;height:380px;background:var(--magenta);right:-120px;top:120px"></div>
+    <span class="eyebrow">01 · Introdução</span>
+    <h2>Quem chega precisa se orientar</h2>
+    <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:40px;margin-top:34px">
+      <div>
+        <div style="font:800 15px var(--head);letter-spacing:.12em;color:var(--muted);margin-bottom:20px">QUEM CIRCULA SEM CONHECER O ESPAÇO</div>
+        <div class="row" style="--c:var(--purple);margin-bottom:44px"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M5 13.18v4L12 21l7-3.82v-4L12 17zM12 3 1 9l11 6 9-4.91V17h2V9z"></path></svg></div><div class="t-head">Novos alunos e servidores</div></div>
+        <div class="row" style="--c:var(--green);margin-bottom:44px"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91M4 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2m1.13 1.1c-.37-.06-.74-.1-1.13-.1-.99 0-1.93.21-2.78.58A2.01 2.01 0 0 0 0 16.43V18h4.5v-1.61c0-.83.23-1.61.63-2.29M20 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2m4 3.43c0-.81-.48-1.53-1.22-1.85A6.95 6.95 0 0 0 20 14c-.39 0-.76.04-1.13.1.4.68.63 1.46.63 2.29V18H24zM12 6c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3"></path></svg></div><div class="t-head">Visitantes em feiras e eventos</div></div>
+        <div class="row" style="--c:var(--orange)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4z"></path></svg></div><div class="t-head">Pacientes em hospitais e unidades de saúde</div></div>
+      </div>
+      <div class="card frag" style="--c:var(--magenta);background:var(--magenta);color:#fff;padding:44px;min-height:520px">
+        <div class="ic" style="--c:#8A066F;margin-bottom:22px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="4" r="2"></circle><path d="M19 13v-2c-1.54.02-3.09-.75-4.07-1.83l-1.29-1.43c-.17-.19-.38-.34-.61-.45-.01 0-.01-.01-.02-.01H13c-.35-.2-.75-.3-1.19-.26C10.76 7.11 10 8.04 10 9.09V15c0 1.1.9 2 2 2h5v5h2v-5.5c0-1.1-.9-2-2-2h-3v-3.45c1.29 1.07 3.25 1.94 5 1.95m-6.17 5c-.41 1.16-1.52 2-2.83 2-1.66 0-3-1.34-3-3 0-1.31.84-2.41 2-2.83V12.1a5 5 0 1 0 5.9 5.9z"></path></svg></div>
+        <div style="font:800 15px var(--head);letter-spacing:.1em;opacity:.85" class="on-dark">PARA PESSOAS COM DEFICIÊNCIA OU MOBILIDADE REDUZIDA</div>
+        <div style="font:800 30px var(--head);margin:10px 0 22px" class="on-dark resp-l">faltam informações sobre</div>
+        <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+          <span class="chip" style="font-size:21px">Rampas</span><span class="chip" style="font-size:21px">Rotas alternativas</span><span class="chip" style="font-size:21px">Recursos de apoio</span>
+        </div>
+      </div>
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> Sem orientação, a autonomia de quem circula pelo espaço fica comprometida.</div>
+    <aside class="notes">Escolas, hospitais e unidades de saúde recebem o tempo todo pessoas que não conhecem o ambiente, seja no primeiro acesso, seja em feiras, eventos e atividades abertas à comunidade. Quando não existe uma orientação clara sobre onde ficam as salas, os setores e os serviços, a autonomia dessas pessoas fica comprometida. E para quem tem deficiência ou mobilidade reduzida a dificuldade é ainda maior, porque além de saber onde fica cada lugar é preciso saber onde estão as rampas, quais são as rotas alternativas e que recursos de apoio existem.</aside>
+  </section>
+
+  <!-- 4 OBJETIVOS -->
+  <section class="slide" id="objetivos" data-title="O que buscamos" data-sec="Objetivos" style="--c:var(--green)">
+    <div class="blob" style="width:420px;height:420px;background:var(--green);left:-160px;bottom:-160px"></div>
+    <div class="blob" style="width:300px;height:300px;background:var(--yellow);right:-80px;top:-60px"></div>
+    <span class="eyebrow">02 · Objetivos</span>
+    <h2>O que buscamos</h2>
+    <div class="card" style="background:linear-gradient(120deg,var(--purple),#6E1A8F);color:#fff;display:flex;gap:30px;align-items:center;margin-top:30px;padding:44px 48px">
+      <div class="ic lg" style="--c:rgba(255,255,255,.18);box-shadow:none"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z"></path></svg></div>
+      <p style="font:800 32px/1.3 var(--head)" class="on-dark resp-l">Facilitar a localização e a locomoção de alunos, servidores e visitantes no campus com um mapa interativo de fácil compreensão</p>
+    </div>
+    <div style="font:800 15px var(--head);letter-spacing:.12em;color:var(--muted);margin:30px 0 14px" class="frag">NOSSOS DIFERENCIAIS</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px" class="frag">
+      <div class="card lift row" style="--c:var(--green);padding:40px"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="4" r="2"></circle><path d="M19 13v-2c-1.54.02-3.09-.75-4.07-1.83l-1.29-1.43c-.17-.19-.38-.34-.61-.45-.01 0-.01-.01-.02-.01H13c-.35-.2-.75-.3-1.19-.26C10.76 7.11 10 8.04 10 9.09V15c0 1.1.9 2 2 2h5v5h2v-5.5c0-1.1-.9-2-2-2h-3v-3.45c1.29 1.07 3.25 1.94 5 1.95m-6.17 5c-.41 1.16-1.52 2-2.83 2-1.66 0-3-1.34-3-3 0-1.31.84-2.41 2-2.83V12.1a5 5 0 1 0 5.9 5.9z"></path></svg></div><div><div class="t-head" style="font-size:28px">Pontos de acessibilidade</div><div class="t-body">rampas, elevadores e outros recursos no mapa</div></div></div>
+      <div class="card lift row" style="--c:var(--magenta);padding:40px"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1m-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1"></path></svg></div><div><div class="t-head" style="font-size:28px">Canal com a gestão</div><div class="t-body">relatos e sugestões direto da comunidade</div></div></div>
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> Para isso, participamos de todas as etapas do projeto.</div>
+    <aside class="notes">O nosso objetivo foi facilitar a localização e a locomoção de alunos, servidores e visitantes dentro do campus, com um mapa interativo que qualquer pessoa consiga entender. E temos dois diferenciais. O primeiro é a identificação dos pontos de acessibilidade, como rampas e elevadores. O segundo é um canal de comunicação entre a comunidade e a gestão do campus, para que quem encontra uma barreira possa avisar.</aside>
+  </section>
+
+  <!-- 5 METODOLOGIA -->
+  <section class="slide" id="metodologia" data-title="Como construímos" data-sec="Metodologia" style="--c:var(--magenta)">
+    <div class="blob" style="width:380px;height:380px;background:var(--orange);right:-140px;bottom:-140px"></div>
+    <div class="dots"></div>
+    <span class="eyebrow">03 · Metodologia</span>
+    <h2>Como construímos</h2>
+    <p class="sub">Estudantes do TSI, com orientação da professora, em um projeto de extensão</p>
+    <div class="steps">
+      <div class="card step frag" style="--c:var(--purple)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"></path></svg></div><small>ETAPA 1</small><b>Levantamento</b><span>necessidades do campus</span></div>
+      <div class="card step frag" style="--c:var(--green)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M22 7h-9v2h9zm0 8h-9v2h9zM5.54 11 2 7.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41zm0 8L2 15.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41z"></path></svg></div><small>ETAPA 2</small><b>Requisitos</b><span>o que o sistema precisa fazer</span></div>
+      <div class="card step frag" style="--c:var(--magenta)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M14 9v2h-3V9H8.5V7H11V1H4v6h2.5v2H4v6h2.5v2H4v6h7v-6H8.5v-2H11v-2h3v2h7V9z"></path></svg></div><small>ETAPA 3</small><b>Modelagem</b><span>estrutura dos dados</span></div>
+      <div class="card step frag" style="--c:var(--orange)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6z"></path></svg></div><small>ETAPA 4</small><b>Desenvolvimento</b><span>aplicação web</span></div>
+      <div class="card step frag" style="--c:var(--blue)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91M4 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2m1.13 1.1c-.37-.06-.74-.1-1.13-.1-.99 0-1.93.21-2.78.58A2.01 2.01 0 0 0 0 16.43V18h4.5v-1.61c0-.83.23-1.61.63-2.29M20 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2m4 3.43c0-.81-.48-1.53-1.22-1.85A6.95 6.95 0 0 0 20 14c-.39 0-.76.04-1.13.1.4.68.63 1.46.63 2.29V18H24zM12 6c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3"></path></svg></div><small>ETAPA 5</small><b>Testes</b><span>com usuários reais, na disciplina de IHC</span></div>
+    </div>
+    <div class="frag" style="display:flex;align-items:center;gap:14px;margin-top:26px">
+      <span style="font:800 14px var(--head);letter-spacing:.12em;color:var(--muted);margin-right:4px">TECNOLOGIAS</span>
+      <span class="chip fill" style="--c:#E34F26">HTML5</span><span class="chip fill" style="--c:#CD6799">SASS</span>
+      <span class="chip fill" style="--c:#C99A00">JavaScript</span><span class="chip fill" style="--c:#199900">Leaflet</span>
+      <div class="card row" style="--c:var(--blue);padding:12px 20px;margin-left:auto;gap:14px;background:#EAF2FD">
+        <div class="ic sm" style="width:46px;height:46px;font-size:24px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="4" r="2"></circle><path d="M19 13v-2c-1.54.02-3.09-.75-4.07-1.83l-1.29-1.43c-.17-.19-.38-.34-.61-.45-.01 0-.01-.01-.02-.01H13c-.35-.2-.75-.3-1.19-.26C10.76 7.11 10 8.04 10 9.09V15c0 1.1.9 2 2 2h5v5h2v-5.5c0-1.1-.9-2-2-2h-3v-3.45c1.29 1.07 3.25 1.94 5 1.95m-6.17 5c-.41 1.16-1.52 2-2.83 2-1.66 0-3-1.34-3-3 0-1.31.84-2.41 2-2.83V12.1a5 5 0 1 0 5.9 5.9z"></path></svg></div>
+        <span style="font:700 17px var(--body);max-width:430px">Entre os testadores, um membro da CAE do campus formado em design</span>
+      </div>
+    </div>
+    <style>
+      .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:22px;margin-top:30px;position:relative}
+      .step{display:flex;flex-direction:column;gap:8px;height:390px;position:relative;padding:32px}
+      .step .ic{margin-bottom:14px}
+      .step small{font:800 15px var(--head);letter-spacing:.12em;color:var(--c)}
+      .step b{font:800 27px var(--head)}
+      .step span{font-size:21px;color:var(--muted);line-height:1.35}
+      .step:not(:last-child)::after{content:"›";position:absolute;right:-19px;top:160px;font:900 34px var(--head);color:#B8AEC6}
+    </style>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> O resultado é um mapa publicado e em funcionamento.</div>
+    <aside class="notes">Com a orientação da professora, participamos de todas as etapas. Começamos levantando as necessidades do campus, depois definimos os requisitos, ou seja, o que o sistema precisava fazer. Em seguida modelamos os dados e desenvolvemos a aplicação web em HTML5, SASS e JavaScript, usando a biblioteca Leaflet para construir o mapa. Por fim, aproveitamos a disciplina de Interação Humano Computador para fazer testes com usuários reais aqui no campus, e entre eles estava um membro da CAE formado em design, o que trouxe um olhar muito importante sobre a experiência de uso.</aside>
+  </section>
+
+  <!-- DEMONSTRAÇÃO DA BUSCA -->
+  <section class="slide" id="demo" data-title="Buscando no mapa" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:380px;height:380px;background:var(--orange);left:-160px;top:-120px"></div>
+    <div class="demo-head">
+      <div><span class="eyebrow">04 · Resultados</span><h2>Buscando no mapa</h2></div>
+      <div class="demo-actions">
+        <button class="btn" style="--c:var(--green)" data-live><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m20.5 3-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5M15 19l-6-2.11V5l6 2.11z"></path></svg> Mapa ao vivo</button>
+        <a class="btn ghost" style="--c:var(--purple)" href="https://m4halic3.github.io/accessmap-ifsp/mapa.html" target="_blank" rel="noopener"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z"></path></svg> Nova aba</a>
+      </div>
+    </div>
+    <div class="demo">
+      <div class="demo-side">
+        <div class="demo-bar"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7m0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5"></path></svg> Resultados · Mapa geral</div>
+        <div class="demo-search"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"></path></svg><span id="dq" class="ph">Buscar local (ex.: biblioteca)</span><i class="caret"></i></div>
+        <button class="demo-filter" id="dacc" type="button"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="4" r="2"></circle><path d="M19 13v-2c-1.54.02-3.09-.75-4.07-1.83l-1.29-1.43c-.17-.19-.38-.34-.61-.45-.01 0-.01-.01-.02-.01H13c-.35-.2-.75-.3-1.19-.26C10.76 7.11 10 8.04 10 9.09V15c0 1.1.9 2 2 2h5v5h2v-5.5c0-1.1-.9-2-2-2h-3v-3.45c1.29 1.07 3.25 1.94 5 1.95m-6.17 5c-.41 1.16-1.52 2-2.83 2-1.66 0-3-1.34-3-3 0-1.31.84-2.41 2-2.83V12.1a5 5 0 1 0 5.9 5.9z"></path></svg> Acessibilidade física</button>
+        <div class="demo-list" id="dlist" role="list"></div>
+      </div>
+      <div class="demo-map" id="dmap">
+        <div class="demo-inner" id="dinner"><img src="assets/marcadores.png" alt="Mapa geral do IFSP Campus Itapetininga com os locais identificados"></div>
+        <div class="demo-pop" id="dpop" aria-live="polite"></div>
+        <div class="demo-zoom">
+          <button type="button" id="dzin" title="Aproximar" aria-label="Aproximar"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"></path></svg></button>
+          <button type="button" id="dzout" title="Afastar" aria-label="Afastar"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 13H5v-2h14z"></path></svg></button>
+          <button type="button" id="dreset" title="Ver o mapa inteiro" aria-label="Ver o mapa inteiro"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m15 3 2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3zm6 12-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6zm12-6-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6z"></path></svg></button>
+        </div>
+        <div class="demo-tip">Arraste para mover · use + e − ou a pinça para aproximar</div>
+      </div>
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> E o mapa não fica só no térreo.</div>
+    <aside class="notes">Aqui eu mostro como funciona a busca no AccessMap. A cada clique a busca digita um local e o mapa aproxima até ele, primeiro a biblioteca, depois o refeitório e o auditório. Por último ativo o filtro de acessibilidade física, que destaca os pontos de acessibilidade espalhados pelo campus. Também dá para clicar direto em qualquer local da lista. Se houver internet, o botão verde abre o mapa de verdade.</aside>
+  </section>
+
+  <!-- 7 SUBSOLOS -->
+  <section class="slide" data-title="Também os subsolos" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:360px;height:360px;background:var(--blue);right:-120px;bottom:-140px"></div>
+    <span class="eyebrow">04 · Resultados</span>
+    <h2>Também os subsolos</h2>
+    <div style="display:grid;grid-template-columns:1.55fr 1fr;gap:44px;margin-top:26px;align-items:center">
+      <img src="assets/subsolo.png" alt="Mapa do subsolo do Bloco C com elevador e escada" class="zoomable" style="width:100%">
+      <div style="display:flex;flex-direction:column;gap:30px">
+        <div class="row" style="--c:var(--purple)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m11.99 18.54-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27z"></path></svg></div><div><div class="t-head">Mapas por pavimento</div><div class="t-body">geral, subsolo de Edificações e de Mecânica</div></div></div>
+        <div class="row" style="--c:var(--green)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M8.5 6a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5m2.5 8h-1v4H7v-4H6v-2.5c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2zm4.5 3L13 13h5zM13 11l2.5-4 2.5 4z"></path></svg></div><div><div class="t-head">Elevador</div><div class="t-body">acesso ao subsolo do Bloco C</div></div></div>
+        <div class="row" style="--c:var(--magenta)"><div class="ic"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-1 5h-2.42v3.33H13v3.33h-2.58V18H6v-2h2.42v-3.33H11V9.33h2.58V6H18z"></path></svg></div><div><div class="t-head">Escada</div><div class="t-body">rota alternativa identificada</div></div></div>
+      </div>
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> E quem encontra uma barreira pode avisar a gestão.</div>
+    <aside class="notes">Também mapeamos os subsolos, porque é justamente onde mais se precisa saber como chegar. O AccessMap tem mapas por pavimento, o geral, o subsolo de Edificações e o de Mecânica. No subsolo do Bloco C, por exemplo, ficam identificados o elevador e a escada.</aside>
+  </section>
+
+  <!-- 8 CANAL -->
+  <section class="slide" data-title="Um canal entre comunidade e gestão" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:400px;height:400px;background:var(--magenta);left:-160px;bottom:-160px"></div>
+    <div class="dots"></div>
+    <span class="eyebrow">04 · Resultados</span>
+    <h2>Um canal entre comunidade e gestão</h2>
+    <div class="flow">
+      <div class="node" style="--c:var(--purple)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0zm15.35 6.41-1.77-1.77c-.2-.2-.51-.2-.71 0L6 11.53V14h2.47l6.88-6.88c.2-.19.2-.51 0-.71"></path><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2M6 14v-2.47l6.88-6.88c.2-.2.51-.2.71 0l1.77 1.77c.2.2.2.51 0 .71L8.47 14zm12 0h-7.5l2-2H18z"></path></svg></div><b>Relato</b><span>sem precisar de cadastro</span></div>
+      <div class="node frag" style="--c:var(--green)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"></path></svg></div><b>Painel</b><span>recebe as colaborações</span></div>
+      <div class="node frag" style="--c:var(--magenta)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"></path></svg></div><b>Gestão</b><span>organiza os relatos</span></div>
+      <div class="node frag" style="--c:var(--orange)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m20.5 3-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5M15 19l-6-2.11V5l6 2.11z"></path></svg></div><b>Mapa atualizado</b><span>locais revistos no mapa</span></div>
+    </div>
+    <div class="card row frag" style="--c:var(--purple);margin-top:84px;border-radius:999px;padding:16px 26px;background:#F3ECF8">
+      <div class="ic sm spin"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8A5.9 5.9 0 0 1 6 12c0-3.31 2.69-6 6-6m6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26"></path></svg></div>
+      <span class="t-head" style="font-size:23px">Com o tempo, as colaborações podem orientar melhorias na infraestrutura do campus</span>
+    </div>
+    <style>
+      .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:90px;position:relative}
+      .flow .ic.lg{width:150px;height:150px;font-size:76px}
+      .flow5{grid-template-columns:repeat(5,1fr)}
+      .flow5 .ic.lg{width:128px;height:128px;font-size:64px}
+      .flow5 .node b{font-size:28px}
+      .flow5::before{top:64px;left:10%;right:10%}
+      .flow::before{content:"";position:absolute;left:12%;right:12%;top:75px;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--purple),var(--green),var(--magenta),var(--orange));opacity:.35}
+      .node{text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+      .node .ic{margin-bottom:12px;border:6px solid var(--bg)}
+      .node b{font:800 32px var(--head)}
+      .node span{font-size:22px;color:var(--muted)}
+      .spin svg{animation:spin 6s linear infinite}
+      @keyframes spin{to{transform:rotate(360deg)}}
+    </style>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> Hoje, o sistema já está publicado e em funcionamento.</div>
+    <aside class="notes">O segundo diferencial é o canal com a gestão. Qualquer pessoa pode enviar um relato ou uma sugestão sem precisar fazer cadastro. Esses relatos chegam a um painel administrativo, onde a gestão consegue organizá-los e atualizar os locais diretamente no mapa. Assim o mapa não fica parado, ele acompanha o que a comunidade encontra no dia a dia, e com o tempo essas colaborações podem orientar melhorias na infraestrutura do campus.</aside>
+  </section>
+
+  <!-- 9 RESULTADOS -->
+  <section class="slide" data-title="O AccessMap em uso" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:420px;height:420px;background:var(--purple);left:-160px;top:200px"></div>
+    <div class="blob" style="width:300px;height:300px;background:var(--yellow);right:300px;bottom:-140px"></div>
+    <span class="eyebrow">04 · Resultados</span>
+    <h2>O AccessMap em uso</h2>
+    <div style="display:grid;grid-template-columns:.95fr 1.05fr;gap:40px;margin-top:10px;align-items:center">
+      <div>
+        <div class="big" style="--c:var(--purple)" data-count="135">0</div>
+        <div class="t-head" style="margin-top:-4px">pontos mapeados no mapa geral</div>
+        <div class="card row" style="--c:var(--green);margin-top:26px;background:var(--soft-green);padding:20px 26px">
+          <div class="big" style="--c:var(--green);font-size:84px" data-count="17">0</div>
+          <div><div class="t-head" style="font-size:24px">são pontos de acessibilidade</div><div class="t-body">15 físicos e 2 auditivos</div></div>
+        </div>
+        <div class="row" style="margin-top:22px;gap:14px"><span style="font:900 40px var(--head);color:var(--magenta)" data-count="3">0</span><span class="t-body" style="font-size:21px">mapas navegáveis, o geral e dois subsolos</span></div>
+      </div>
+      <img src="assets/dados.png" alt="Página de dados de acesso e formulário de colaboração" class="zoomable" style="width:100%">
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> E o projeto já foi compartilhado com a comunidade do campus.</div>
+    <aside class="notes">Hoje o sistema está publicado e funcionando. Já são cento e trinta e cinco pontos mapeados no mapa geral, e dezessete deles são pontos de acessibilidade, quinze ligados à acessibilidade física e dois à auditiva. Ao todo são três mapas navegáveis, o geral e dois subsolos. Aqui ao lado está a página de dados de acesso, com o formulário de colaboração.</aside>
+  </section>
+
+  <!-- 10 MOSTRA -->
+  <section class="slide" data-title="Compartilhado com a comunidade" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:380px;height:380px;background:var(--green);right:-140px;top:-120px"></div>
+    <span class="eyebrow">04 · Resultados</span>
+    <h2>Compartilhado com a comunidade</h2>
+    <p class="sub">II Mostra de Projetos de Extensão do TSI, para alunos e docentes do campus</p>
+    <div style="display:grid;grid-template-columns:2.2fr .82fr .82fr;gap:24px;margin-top:26px;height:480px">
+      <img src="assets/foto1.png" alt="As autoras ao lado do banner do AccessMap na Mostra" class="zoomable" style="width:100%;height:100%;object-fit:cover">
+      <img src="assets/foto2c.png" alt="Visitantes conhecendo o AccessMap no notebook" class="zoomable" style="width:100%;height:100%;object-fit:cover">
+      <img src="assets/foto3c.png" alt="Apresentação do banner do AccessMap para visitantes" class="zoomable" style="width:100%;height:100%;object-fit:cover">
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> Além de mostrar a acessibilidade, o mapa também precisava ser acessível.</div>
+    <aside class="notes">O AccessMap também já foi apresentado à comunidade acadêmica na Segunda Mostra de Projetos de Extensão do curso, para alunos e docentes do campus. Foi um momento importante porque as pessoas puderam navegar pelo mapa ali mesmo, fazer perguntas e dar sugestões, e isso reforçou o caráter colaborativo do projeto.</aside>
+  </section>
+
+  <!-- 11 ACESSIBILIDADE -->
+  <section class="slide" data-title="Um mapa que também é acessível" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:400px;height:400px;background:var(--blue);left:-160px;bottom:-160px"></div>
+    <div class="dots"></div>
+    <span class="eyebrow">04 · Resultados</span>
+    <h2>Um mapa que também é acessível</h2>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:36px">
+      <div class="card lift a11y" style="--c:var(--purple)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2m-9 3h2v2h-2zm0 3h2v2h-2zM8 8h2v2H8zm0 3h2v2H8zm-1 2H5v-2h2zm0-3H5V8h2zm9 7H8v-2h8zm0-4h-2v-2h2zm0-3h-2V8h2zm3 3h-2v-2h2zm0-3h-2V8h2z"></path><path fill="none" d="M0 0h24v24H0zm0 0h24v24H0z"></path></svg></div><b>Navegação por teclado</b></div>
+      <div class="card lift a11y" style="--c:var(--green)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M.99 19h2.42l1.27-3.58h5.65L11.59 19h2.42L8.75 5h-2.5zm4.42-5.61L7.44 7.6h.12l2.03 5.79zM20 11h3v2h-3v3h-2v-3h-3v-2h3V8h2z"></path></svg></div><b>Ajuste do tamanho da fonte</b></div>
+      <button class="card lift a11y" style="--c:var(--magenta);border:0;cursor:pointer" data-contrast title="Experimente o alto contraste"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10m1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93z"></path></svg></div><b>Alto contraste</b><small>clique para experimentar</small></button>
+      <div class="card lift a11y" style="--c:var(--orange)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12.49 13-.93-1.86c-.37-.74-.07-1.64.67-2.01l.26-.13 5.73 5.46c.5.47.78 1.13.78 1.81v5.23a2.5 2.5 0 0 1-2.5 2.5h-11c-.55 0-1-.45-1-1s.45-1 1-1H10v-1H4c-.55 0-1-.45-1-1s.45-1 1-1h6v-1H3c-.55 0-1-.45-1-1s.45-1 1-1h7v-1H4.5c-.55 0-1-.45-1-1s.45-1 1-1zm-.71-5.88c-.84.4-1.17.62-1.63 1.19l-2.7-2.85A.996.996 0 1 1 8.9 4.09zM9.64 9.21a3.46 3.46 0 0 0-.2 1.79h-.86L6.31 8.61a.987.987 0 0 1 .04-1.41.996.996 0 0 1 1.41.04zm10.69 4.7.88-.83c.5-.47.79-1.13.79-1.82V3.35l-.27-.1c-.78-.28-1.64.12-1.92.9l-.71 1.96-5.5-5.8a.996.996 0 1 0-1.45 1.37l3.79 3.99-.73.69-4.82-5.08a.996.996 0 1 0-1.45 1.37l3.78 3.98L15.38 9l3.61 3.43.61.58c.29.27.53.57.73.9"></path></svg></div><b>Integração com o VLibras</b></div>
+    </div>
+    <div class="card" style="margin-top:44px;text-align:center;border-radius:999px;padding:24px;background:#F3ECF8">
+      <span class="t-head" style="font-size:24px;color:var(--purple)">A acessibilidade está no que o mapa mostra e também em como ele funciona</span>
+    </div>
+    <style>
+      .a11y{display:flex;flex-direction:column;align-items:center;text-align:center;gap:22px;padding:56px 24px;height:400px;font-family:var(--body);color:var(--ink)}
+      .a11y b{font:800 29px/1.2 var(--head)}
+      .a11y small{font:600 17px var(--body);color:var(--c)}
+    </style>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> E o que essa experiência significou para nós?</div>
+    <aside class="notes">E não bastava o mapa mostrar a acessibilidade, ele também precisava ser acessível. Por isso a aplicação tem navegação por teclado, botões para aumentar e diminuir a fonte, modo de alto contraste e integração com o VLibras, que traduz o conteúdo para a Língua Brasileira de Sinais. Se quiser, clique no card de alto contraste para mostrar o efeito nesta própria apresentação.</aside>
+  </section>
+
+  <!-- 12 APRENDIZADOS -->
+  <section class="slide" data-title="O que aprendemos" data-sec="Resultados" style="--c:var(--orange)">
+    <div class="blob" style="width:380px;height:380px;background:var(--magenta);right:-140px;top:-100px"></div>
+    <span class="eyebrow">04 · Resultados</span>
+    <h2>O que aprendemos</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:34px">
+      <div class="card lift row" style="--c:var(--purple);padding:34px;min-height:250px"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6z"></path></svg></div><div><div class="t-head" style="font-size:28px">Desenvolvimento web</div><div class="t-body">aplicado a um problema concreto</div></div></div>
+      <div class="card lift row" style="--c:var(--green);padding:34px;min-height:250px"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M14 9v2h-3V9H8.5V7H11V1H4v6h2.5v2H4v6h2.5v2H4v6h7v-6H8.5v-2H11v-2h3v2h7V9z"></path></svg></div><div><div class="t-head" style="font-size:28px">Modelagem de dados</div><div class="t-body">dos locais aos relatos</div></div></div>
+      <div class="card lift row" style="--c:var(--magenta);padding:34px;min-height:250px"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M13 8.57a1.43 1.43 0 1 0 0 2.86 1.43 1.43 0 0 0 0-2.86"></path><path d="M13 3C9.25 3 6.2 5.94 6.02 9.64L4.1 12.2a.5.5 0 0 0 .4.8H6v3c0 1.1.9 2 2 2h1v3h7v-4.68A6.999 6.999 0 0 0 13 3m3 7c0 .13-.01.26-.02.39l.83.66c.08.06.1.16.05.25l-.8 1.39c-.05.09-.16.12-.24.09l-.99-.4c-.21.16-.43.29-.67.39L14 13.83c-.01.1-.1.17-.2.17h-1.6c-.1 0-.18-.07-.2-.17l-.15-1.06c-.25-.1-.47-.23-.68-.39l-.99.4c-.09.03-.2 0-.25-.09l-.8-1.39a.19.19 0 0 1 .05-.25l.84-.66c-.01-.13-.02-.26-.02-.39s.02-.27.04-.39l-.85-.66c-.08-.06-.1-.16-.05-.26l.8-1.38c.05-.09.15-.12.24-.09l1 .4c.2-.15.43-.29.67-.39L12 6.17c.02-.1.1-.17.2-.17h1.6c.1 0 .18.07.2.17l.15 1.06c.24.1.46.23.67.39l1-.4c.09-.03.2 0 .24.09l.8 1.38a.2.2 0 0 1-.05.26l-.85.66c.03.12.04.25.04.39"></path></svg></div><div><div class="t-head" style="font-size:28px">Interação humano computador</div><div class="t-body">pensar em quem usa o sistema</div></div></div>
+      <div class="card lift row" style="--c:var(--orange);padding:34px;min-height:250px"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M1 11h4v11H1zM16 3.25C16.65 2.49 17.66 2 18.7 2 20.55 2 22 3.45 22 5.3c0 2.27-2.91 4.9-6 7.7-3.09-2.81-6-5.44-6-7.7C10 3.45 11.45 2 13.3 2c1.04 0 2.05.49 2.7 1.25M20 17h-7l-2.09-.73.33-.94L13 16h2.82c.65 0 1.18-.53 1.18-1.18 0-.49-.31-.93-.77-1.11L8.97 11H7v9.02L14 22l8.01-3c-.01-1.1-.9-2-2.01-2"></path></svg></div><div><div class="t-head" style="font-size:28px">Acessibilidade e cidadania</div><div class="t-body">como parte da nossa profissão</div></div></div>
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> E o projeto não para por aqui.</div>
+    <aside class="notes">Para nós, a experiência foi muito marcante. Aplicamos desenvolvimento web, modelagem de dados e interação humano computador para resolver um problema real do nosso campus. E, principalmente, entendemos a acessibilidade e a cidadania como parte da nossa atuação profissional em tecnologia, e não como um detalhe.</aside>
+  </section>
+
+  <!-- 13 PRÓXIMOS PASSOS -->
+  <section class="slide" id="consideracoes" data-title="Próximos passos" data-sec="Considerações" style="--c:var(--blue)">
+    <div class="blob" style="width:420px;height:420px;background:var(--blue);left:-160px;top:-140px"></div>
+    <div class="blob" style="width:300px;height:300px;background:var(--green);right:-100px;bottom:-100px"></div>
+    <span class="eyebrow">05 · Considerações</span>
+    <h2>Próximos passos</h2>
+    <div class="flow flow5" style="margin-top:44px">
+      <div class="node" style="--c:var(--green)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8z"></path></svg></div><b>Hoje</b><span>publicado e testado com usuários</span></div>
+      <div class="node frag" style="--c:var(--purple)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M15 21h-2v-2h2zm-2-7h-2v5h2zm8-2h-2v4h2zm-2-2h-2v2h2zM7 12H5v2h2zm-2-2H3v2h2zm7-5h2V3h-2zm-7.5-.5v3h3v-3zM9 9H3V3h6zm-4.5 7.5v3h3v-3zM9 21H3v-6h6zm7.5-16.5v3h3v-3zM21 9h-6V3h6zm-2 10v-3h-4v2h2v3h4v-2zm-2-7h-4v2h4zm-4-2H7v2h2v2h2v-2h2zm1-1V7h-2V5h-2v4zM6.75 5.25h-1.5v1.5h1.5zm0 12h-1.5v1.5h1.5zm12-12h-1.5v1.5h1.5z"></path></svg></div><b>Tokens pelo campus</b><span>o mapa ao alcance da comunidade em pontos do campus</span></div>
+      <div class="node frag" style="--c:var(--magenta)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="17" cy="4.54" r="2"></circle><path d="M14 17h-2c0 1.65-1.35 3-3 3s-3-1.35-3-3 1.35-3 3-3v-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5m3-3.5h-1.86l1.67-3.67C17.42 8.5 16.44 7 14.96 7h-5.2c-.81 0-1.54.47-1.87 1.2L7.22 10l1.92.53L9.79 9H12l-1.83 4.1c-.6 1.33.39 2.9 1.85 2.9H17v5h2v-5.5c0-1.1-.9-2-2-2"></path></svg></div><b>Rotas acessíveis</b><span>caminhos para pessoas com mobilidade reduzida</span></div>
+      <div class="node frag" style="--c:var(--blue)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2m-11-4 2.03 2.71L16 11l4 5H8zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6z"></path></svg></div><b>Imagens das salas</b><span>fotos dos ambientes, como no Google Maps</span></div>
+      <div class="node frag" style="--c:var(--orange)"><div class="ic lg"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4z"></path></svg></div><b>Outros espaços</b><span>hospitais e unidades de saúde</span></div>
+    </div>
+    <div class="card frag" style="margin-top:84px;text-align:center;padding:40px;background:linear-gradient(110deg,var(--purple),var(--magenta));border-radius:26px">
+      <span class="on-dark resp-l" style="font:800 32px var(--head);color:#fff">Orientar com acessibilidade é garantir autonomia para todas as pessoas</span>
+    </div>
+    <div class="bridge"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="m12 4-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"></path></svg> Para que ninguém precise se perder para chegar aonde precisa.</div>
+    <aside class="notes">E o projeto continua. Hoje o mapa está publicado e foi testado com usuários no nosso campus. O próximo passo é espalhar tokens pelo campus, para que qualquer pessoa da comunidade consiga acessar o mapa ali mesmo, no lugar onde está. Também estamos buscando formas de melhorar a navegação, como implementar rotas acessíveis para pessoas com mobilidade reduzida e incluir imagens das salas, parecido com o que o Google Maps faz, para que a pessoa reconheça o ambiente antes de chegar. E queremos estudar uma versão que possa ser adaptada a outros espaços públicos, como hospitais e unidades de saúde. Porque, no fim, orientar com acessibilidade é garantir autonomia para todas as pessoas.</aside>
+  </section>
+
+  <!-- 14 OBRIGADA -->
+  <section class="slide" data-title="Obrigada!" style="--c:var(--purple)">
+    <div class="blob" style="width:520px;height:520px;background:var(--magenta);left:-180px;top:-180px"></div>
+    <div class="blob" style="width:420px;height:420px;background:var(--green);right:-140px;bottom:-160px"></div>
+    <div class="blob" style="width:260px;height:260px;background:var(--yellow);left:520px;bottom:-120px"></div>
+    <div class="dots"></div>
+    <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:50px;align-items:center;height:100%">
+      <div>
+        <div class="cover-title" style="font-size:118px">Obrigada!</div>
+        <p class="sub" style="font-size:26px;margin:14px 0 40px">Perguntas, comentários e sugestões são muito bem-vindos.</p>
+        <div class="t-head" style="margin-bottom:18px">Mariana Alice Pires Leite &nbsp;·&nbsp; Yasmim Vitória</div>
+        <a class="row mail" href="mailto:alice.mariana@aluno.ifsp.edu.br" style="--c:var(--purple)"><span class="ic sm"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2m0 4-8 5-8-5V6l8 5 8-5z"></path></svg></span>alice.mariana@aluno.ifsp.edu.br</a>
+        <a class="row mail" href="mailto:meira.yasmim@aluno.ifsp.edu.br" style="--c:var(--green)"><span class="ic sm"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2m0 4-8 5-8-5V6l8 5 8-5z"></path></svg></span>meira.yasmim@aluno.ifsp.edu.br</a>
+        <style>.mail{gap:16px;font-size:21px;color:var(--ink);text-decoration:none;margin-bottom:14px}.mail:hover{color:var(--c)}</style>
+      </div>
+      <div class="card" style="text-align:center;padding:30px;background:#fff;box-shadow:0 20px 50px rgba(40,20,60,.14)">
+        <div class="row" style="justify-content:center;gap:10px;font:800 21px var(--head);color:var(--purple);margin-bottom:16px"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><circle cx="12" cy="12" r="3.2"></circle><path d="M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5"></path></svg> Aponte a câmera e abra o mapa</div>
+        <a href="https://m4halic3.github.io/accessmap-ifsp/mapa.html" target="_blank" rel="noopener"><img src="assets/qr_access.png" alt="QR code para o AccessMap" style="width:330px;border-radius:10px"></a>
+        <div style="font:700 18px var(--body);color:var(--green);margin-top:12px">m4halic3.github.io/accessmap-ifsp</div>
+      </div>
+    </div>
+    <aside class="notes">Muito obrigada pela atenção. Quem quiser conhecer o AccessMap pode apontar a câmera do celular para o QR code e abrir o mapa agora mesmo. Ficamos à disposição para perguntas, comentários e sugestões.</aside>
+  </section>
+
+  <div id="controls">
+    <button id="bContrast" title="Alto contraste (C)" aria-label="Alto contraste"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10m1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93z"></path></svg></button>
+    <button id="bNotes" title="Notas do apresentador (N)" aria-label="Notas"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M3 18h12v-2H3zM3 6v2h18V6zm0 7h18v-2H3z"></path></svg></button>
+    <button id="bMenu" title="Sumário (S)" aria-label="Sumário"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><g fill-rule="evenodd"><path fill="none" d="M0 0h24v24H0z"></path><path d="M3 3v8h8V3zm6 6H5V5h4zm-6 4v8h8v-8zm6 6H5v-4h4zm4-16v8h8V3zm6 6h-4V5h4zm-6 4v8h8v-8zm6 6h-4v-4h4z"></path></g></svg></button>
+    <button id="bFull" title="Tela cheia (F)" aria-label="Tela cheia"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"></path></svg></button>
+    <button id="bPrev" title="Anterior (←)" aria-label="Anterior"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"></path></svg></button>
+    <span id="counter">1 / 14</span>
+    <button id="bNext" title="Próximo (→)" aria-label="Próximo"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button>
+  </div>
+  <div id="progress"></div>
+</div>
+</div>
+
+<div class="overlay" id="lightbox"><button class="close" aria-label="Fechar"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg></button><img alt=""></div>
+<div class="overlay" id="live"><button class="close" aria-label="Fechar"><svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" aria-hidden="true" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path fill="none" d="M0 0h24v24H0z"></path><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg></button><iframe id="mapframe" title="AccessMap ao vivo" loading="lazy"></iframe></div>
+<div class="overlay" id="menu"><div class="box"><h3>Sumário</h3><ol></ol>
+  <p class="kbd">← → ou espaço para navegar · N notas · S sumário · F tela cheia · C contraste · Esc fecha</p></div></div>
+<div id="notesPanel"><b>NOTAS DO APRESENTADOR</b><div id="notesText"></div></div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const pills = [...document.querySelectorAll('#navpills button')];
+  const topbar = document.getElementById('topbar');
+  const counter = document.getElementById('counter');
+  const progress = document.getElementById('progress');
+  const notesPanel = document.getElementById('notesPanel');
+  const notesText = document.getElementById('notesText');
+  let cur = 0;
+
+  const isFluid = () => document.body.classList.contains('fluid');
+  function fit() {
+    const fluid = innerWidth < 900 || innerHeight < 600 || innerWidth / innerHeight < 1.15;
+    document.body.classList.toggle('fluid', fluid);
+    stage.style.transform = fluid ? 'none' : `scale(${Math.min(innerWidth / 1600, innerHeight / 900) * 0.98})`;
+    if (typeof demo !== 'undefined') demo.refresh();
+  }
+  addEventListener('resize', fit);
+
+  function animateCounters(slide) {
+    slide.querySelectorAll('[data-count]').forEach(el => {
+      const end = +el.dataset.count, t0 = performance.now(), dur = 1400;
+      const step = t => { const p = Math.min((t - t0) / dur, 1); el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  function go(n, showAll = false) {
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => { s.classList.toggle('active', i === n); s.classList.toggle('past', i < n); });
+    const frags = slides[n].querySelectorAll('.frag');
+    frags.forEach(f => f.classList.toggle('shown', showAll));
+    cur = n;
+    const sec = slides[n].dataset.sec;
+    pills.forEach(p => p.classList.toggle('on', p.dataset.sec === sec));
+    topbar.classList.toggle('hidden', n === 0);
+    counter.textContent = `${n + 1} / ${slides.length}`;
+    progress.style.width = `${(n / (slides.length - 1)) * 100}%`;
+    notesText.textContent = (slides[n].querySelector('aside.notes') || {}).textContent || '';
+    history.replaceState(null, '', `#${n + 1}`);
+    slides[n].scrollTop = 0;
+    animateCounters(slides[n]);
+    if (slides[n].id === 'demo') demo.enter(showAll); else demo.leave();
+  }
+  function next() {
+    if (slides[cur].id === 'demo' && demo.next()) return;
+    const hidden = isFluid() ? null : slides[cur].querySelector('.frag:not(.shown)');
+    if (hidden) hidden.classList.add('shown'); else go(cur + 1);
+  }
+  function prev() {
+    if (slides[cur].id === 'demo' && demo.prev()) return;
+    const shown = isFluid() ? [] : [...slides[cur].querySelectorAll('.frag.shown')];
+    if (shown.length) shown[shown.length - 1].classList.remove('shown'); else go(cur - 1, true);
+  }
+
+  // demonstração da busca no mapa (coordenadas em pixels da imagem de 947 x 639)
+  const demo = (() => {
+    const IW = 947, IH = 639;
+    const places = [
+      { n: 'Biblioteca', d: 'Bloco A, ao lado do saguão principal', x: 636, y: 471, c: '#B0088F', s: 2.6 },
+      { n: 'Refeitório', d: 'Perto do Bloco D e da quadra', x: 188, y: 152, c: '#E8590C', s: 2.4 },
+      { n: 'Auditório A202', d: 'Bloco A', x: 707, y: 260, c: '#4A1162', s: 2.6 },
+      { n: 'Bloco C', d: 'Edificações', x: 348, y: 236, c: '#00805F', s: 2.2 },
+      { n: 'Quadra', d: 'Quadra e lazer', x: 92, y: 247, c: '#1D6FE0', s: 2.2 },
+      { n: 'Laboratório de Pesquisa A210', d: 'Bloco A', x: 793, y: 214, c: '#C99A00', s: 2.6 }
+    ];
+    const acc = [[188, 236], [316, 229], [443, 352], [666, 301], [690, 408], [521, 205], [325, 205], [646, 215]];
+    const steps = [{ p: 0 }, { p: 1 }, { p: 2 }, { acc: true }];
+    const map = document.getElementById('dmap'), inner = document.getElementById('dinner'), list = document.getElementById('dlist');
+    const q = document.getElementById('dq'), pop = document.getElementById('dpop'), accBtn = document.getElementById('dacc');
+    const pinSvg = document.querySelector('#demo .demo-bar svg').outerHTML;
+    let step = -1, view = { s: 1, x: IW / 2, y: IH / 2 }, typer = null;
+
+    places.forEach((p, i) => {
+      const pin = document.createElement('div'); pin.className = 'dpin'; pin.style.cssText = `left:${p.x / IW * 100}%;top:${p.y / IH * 100}%;--c:${p.c}`;
+      pin.innerHTML = pinSvg; pin.dataset.i = i; inner.appendChild(pin);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'demo-item'; b.style.setProperty('--c', p.c); b.dataset.i = i;
+      b.innerHTML = `<i>${p.n[0]}</i><span><b>${p.n}</b><small>${p.d}</small></span>`;
+      b.addEventListener('click', e => { e.stopPropagation(); show({ p: i }, false); });
+      list.appendChild(b);
+    });
+    acc.forEach(([x, y]) => { const r = document.createElement('div'); r.className = 'dring'; r.style.cssText = `left:${x / IW * 100}%;top:${y / IH * 100}%`; inner.appendChild(r); });
+
+    function apply() {
+      const W = map.clientWidth, H = map.clientHeight, s = view.s;
+      let tx = W / 2 - view.x / IW * W * s, ty = H / 2 - view.y / IH * H * s;
+      tx = Math.min(0, Math.max(W - W * s, tx)); ty = Math.min(0, Math.max(H - H * s, ty));
+      view.x = (W / 2 - tx) / (W * s) * IW; view.y = (H / 2 - ty) / (H * s) * IH;
+      inner.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; inner.style.setProperty('--s', s);
+    }
+    function type(text, done) {
+      clearInterval(typer); q.classList.remove('ph'); q.textContent = ''; let k = 0;
+      typer = setInterval(() => { q.textContent = text.slice(0, ++k); if (k >= text.length) { clearInterval(typer); done && done(); } }, 55);
+    }
+    function reset() {
+      clearInterval(typer); q.textContent = 'Buscar local (ex.: biblioteca)'; q.classList.add('ph');
+      view = { s: 1, x: IW / 2, y: IH / 2 }; apply(); pop.classList.remove('on');
+      inner.querySelectorAll('.dpin,.dring').forEach(el => el.classList.remove('on'));
+      list.querySelectorAll('.demo-item').forEach(el => { el.hidden = false; el.classList.remove('on'); });
+      accBtn.classList.remove('on');
+    }
+    function show(st, animate = true) {
+      reset();
+      if (st.acc) {
+        accBtn.classList.add('on'); q.textContent = 'Filtro: acessibilidade física'; q.classList.remove('ph');
+        view = { s: 1.15, x: 470, y: 300 }; apply();
+        inner.querySelectorAll('.dring').forEach(el => el.classList.add('on'));
+        pop.innerHTML = '<b>Acessibilidade física</b><span>pontos de acessibilidade destacados no mapa</span>'; pop.classList.add('on');
+        return;
+      }
+      const p = places[st.p];
+      const go2 = () => {
+        list.querySelectorAll('.demo-item').forEach(el => { const hit = +el.dataset.i === st.p; el.hidden = !hit; el.classList.toggle('on', hit); });
+        view = { s: p.s, x: p.x, y: p.y }; apply();
+        inner.querySelector(`.dpin[data-i="${st.p}"]`).classList.add('on');
+        pop.innerHTML = `<b>${p.n}</b><span>${p.d}</span>`; pop.classList.add('on');
+      };
+      if (animate) type(p.n, go2); else { q.textContent = p.n; q.classList.remove('ph'); go2(); }
+    }
+    accBtn.addEventListener('click', e => { e.stopPropagation(); accBtn.classList.contains('on') ? reset() : show({ acc: true }); });
+    document.getElementById('dreset').addEventListener('click', e => { e.stopPropagation(); step = -1; reset(); });
+    const zoomTo = s => { view.s = Math.min(4, Math.max(1, s)); apply(); };
+    document.getElementById('dzin').addEventListener('click', e => { e.stopPropagation(); zoomTo(view.s * 1.4); });
+    document.getElementById('dzout').addEventListener('click', e => { e.stopPropagation(); zoomTo(view.s / 1.4); });
+    // arrastar e pinça
+    const pts = new Map(); let last = null, pinch0 = null;
+    const center = () => { const W = map.clientWidth, H = map.clientHeight; return { W, H }; };
+    map.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      map.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); map.classList.add('drag');
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; }
+      last = { x: e.clientX, y: e.clientY };
+    });
+    map.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && pinch0) { const [a, b] = [...pts.values()]; zoomTo(pinch0.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch0.d); return; }
+      const r = map.getBoundingClientRect(), k = map.clientWidth / r.width;  // compensa a escala do palco
+      const { W, H } = center();
+      view.x -= (e.clientX - last.x) * k / (W * view.s) * IW; view.y -= (e.clientY - last.y) * k / (H * view.s) * IH;
+      view.x = Math.min(IW, Math.max(0, view.x)); view.y = Math.min(IH, Math.max(0, view.y));
+      last = { x: e.clientX, y: e.clientY }; apply();
+    });
+    const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; if (!pts.size) map.classList.remove('drag'); else last = [...pts.values()][0]; };
+    map.addEventListener('pointerup', end); map.addEventListener('pointercancel', end);
+    map.addEventListener('wheel', e => { e.preventDefault(); zoomTo(view.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+    map.addEventListener('click', e => e.stopPropagation());
+    return {
+      enter(atEnd) { step = atEnd ? steps.length - 1 : -1; if (step < 0) reset(); else show(steps[step], false); },
+      leave() { clearInterval(typer); },
+      next() { if (step >= steps.length - 1) return false; step++; show(steps[step]); return true; },
+      prev() { if (step < 0) return false; step--; if (step < 0) reset(); else show(steps[step], false); return true; },
+      refresh() { apply(); }
+    };
+  })();
+  fit();
+
+  // menu
+  const ol = document.querySelector('#menu ol');
+  slides.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button><span>${String(i + 1).padStart(2, '0')}</span>${s.dataset.title}</button>`;
+    li.querySelector('button').onclick = () => { closeAll(); go(i); };
+    ol.appendChild(li);
+  });
+
+  // lightbox e mapa ao vivo
+  const lb = document.getElementById('lightbox'), live = document.getElementById('live'), menu = document.getElementById('menu');
+  document.querySelectorAll('.zoomable').forEach(img => img.addEventListener('click', e => {
+    e.stopPropagation(); lb.querySelector('img').src = img.src; lb.querySelector('img').alt = img.alt; lb.classList.add('open');
+  }));
+  document.querySelectorAll('[data-live]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation(); const f = document.getElementById('mapframe');
+    if (!f.src) f.src = 'https://m4halic3.github.io/accessmap-ifsp/mapa.html'; live.classList.add('open');
+  }));
+  function closeAll() { [lb, live, menu].forEach(o => o.classList.remove('open')); }
+  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o || e.target.closest('.close')) closeAll(); }));
+
+  const toggleContrast = () => stage.classList.toggle('hc');
+  const toggleNotes = () => notesPanel.classList.toggle('open');
+  const toggleFull = () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (err) {} };
+  document.getElementById('bContrast').onclick = e => { e.stopPropagation(); toggleContrast(); };
+  document.querySelectorAll('[data-contrast]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggleContrast(); }));
+  document.getElementById('bNotes').onclick = e => { e.stopPropagation(); toggleNotes(); };
+  document.getElementById('bMenu').onclick = e => { e.stopPropagation(); menu.classList.add('open'); };
+  document.getElementById('bFull').onclick = e => { e.stopPropagation(); toggleFull(); };
+  document.getElementById('bPrev').onclick = e => { e.stopPropagation(); prev(); };
+  document.getElementById('bNext').onclick = e => { e.stopPropagation(); next(); };
+  const indexOf = v => v.startsWith('#') ? Math.max(0, slides.findIndex(s => s.id === v.slice(1))) : +v;
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); go(indexOf(b.dataset.go)); }));
+
+  // clique no palco avança (exceto em links e botões)
+  stage.addEventListener('click', e => { if (isFluid()) return; if (!e.target.closest('a,button,.zoomable,iframe,.demo-side')) next(); });
+
+  addEventListener('keydown', e => {
+    const open = document.querySelector('.overlay.open');
+    if (e.key === 'Escape') { closeAll(); return; }
+    if (open) return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1, true);
+    else if (e.key.toLowerCase() === 'n') toggleNotes();
+    else if (e.key.toLowerCase() === 's') menu.classList.add('open');
+    else if (e.key.toLowerCase() === 'f') toggleFull();
+    else if (e.key.toLowerCase() === 'c') toggleContrast();
+  });
+
+  // toque
+  let x0 = null;
+  addEventListener('touchstart', e => { x0 = e.target.closest('.demo-map,.overlay') ? null : e.touches[0].clientX; }, { passive: true });
+  let y0 = null;
+  addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)(); x0 = null; });
+
+  addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (Number.isFinite(n) && n - 1 !== cur) go(n - 1); });
+  const start = parseInt(location.hash.slice(1), 10);
+  go(Number.isFinite(start) ? start - 1 : 0, new URLSearchParams(location.search).has('all'));
+})();
+</script>
+</body>
+</html>
